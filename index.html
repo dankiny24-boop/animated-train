@@ -1,4 +1,4 @@
-<!doctype html>
+<!DOCTYPE html>
 <html lang="fr">
 <head>
   <meta charset="utf-8">
@@ -9,35 +9,126 @@
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
-<header class="top"><div class="brand">DDK <span>BUSINESS</span></div><div class="tag">THINK BIG. START SMART.</div></header>
+
+<header class="top">
+  <div class="brand">DDK <span>BUSINESS</span></div>
+  <div class="tag">THINK BIG. START SMART.</div>
+</header>
+
 <main>
   <section class="hero">
     <p class="eyebrow">YOUR NEXT CHAPTER STARTS HERE</p>
     <h1>Construis tes ambitions.<br><em>Développe ton business.</em></h1>
-    <p class="intro">Formations pratiques et opportunités pour faire avancer tes projets, partout dans le monde.</p>
+    <p class="intro">
+      Formations pratiques et opportunités pour faire avancer tes projets,
+      partout dans le monde.
+    </p>
     <a class="goldbutton" href="#member">Rejoindre DDK Business</a>
   </section>
+
   <section class="features">
-    <article><h2>Formations</h2><p>Développe tes compétences avec des contenus pratiques.</p></article>
-    <article><h2>Opportunités</h2><p>Découvre des pistes et ressources pour développer tes activités.</p></article>
-    <article><h2>Communauté</h2><p>Prépare-toi à apprendre, créer et progresser.</p></article>
+    <article>
+      <h2>Formations</h2>
+      <p>Développe tes compétences avec des contenus pratiques.</p>
+    </article>
+    <article>
+      <h2>Opportunités</h2>
+      <p>Découvre des pistes et ressources pour développer tes activités.</p>
+    </article>
+    <article>
+      <h2>Communauté</h2>
+      <p>Apprends, crée et progresse avec DDK Business.</p>
+    </article>
   </section>
+
   <section class="member" id="member">
-    <p class="eyebrow">ESPACE MEMBRE</p><h2>Bienvenue chez DDK Business</h2>
+    <p class="eyebrow">ESPACE MEMBRE</p>
+    <h2>Bienvenue chez DDK Business</h2>
     <p class="muted">Crée ton compte ou connecte-toi avec ton adresse e-mail.</p>
+
     <div id="auth-panel">
-      <label>Nom complet <input id="full-name" autocomplete="name" placeholder="Ton nom"></label>
-      <label>Adresse e-mail <input id="email" type="email" autocomplete="email" placeholder="nom@exemple.com" required></label>
-      <label>Mot de passe <input id="password" type="password" autocomplete="new-password" minlength="6" placeholder="Au moins 6 caractères" required></label>
-      <div class="actions"><button id="signup">Créer mon compte</button><button id="login" class="outline">Me connecter</button></div>
+      <label>Nom complet
+        <input id="full-name" autocomplete="name" placeholder="Ton nom">
+      </label>
+
+      <label>Adresse e-mail
+        <input id="email" type="email" autocomplete="email" placeholder="nom@exemple.com" required>
+      </label>
+
+      <label>Mot de passe
+        <input id="password" type="password" autocomplete="new-password" minlength="6" placeholder="Au moins 6 caractères" required>
+      </label>
+
+      <div class="actions">
+        <button id="signup">Créer mon compte</button>
+        <button id="login" class="outline">Me connecter</button>
+      </div>
+
       <p id="status" role="status" aria-live="polite"></p>
     </div>
+
     <div id="member-panel" hidden>
-      <p id="member-email"></p><p>Ton espace membre DDK Business est prêt à être développé.</p>
+      <p id="member-email"></p>
+
+      <h2>Ton tableau de bord</h2>
+      <p class="intro">Bienvenue dans ton espace personnel DDK Business.</p>
+
+      <section class="features">
+        <article>
+          <h2>01 — Formations</h2>
+          <p>Apprends à entreprendre, gérer et développer une activité rentable.</p>
+          <p class="muted">Contenus en préparation.</p>
+        </article>
+
+        <article>
+          <h2>02 — Opportunités</h2>
+          <p>Explore des idées commerciales, des marchés et des ressources utiles.</p>
+          <p class="muted">Opportunités en préparation.</p>
+        </article>
+
+        <article>
+          <h2>03 — Business Tools</h2>
+          <p>Découvre des outils pour organiser et faire grandir tes projets.</p>
+          <p class="muted">Outils en préparation.</p>
+        </article>
+      </section>
+
+      <h2>Nos abonnements</h2>
+
+      <section class="features">
+        <article>
+          <h2>STARTER</h2>
+          <p class="intro">$3 / mois</p>
+          <p>Accès aux contenus essentiels.</p>
+        </article>
+
+        <article>
+          <h2>BUSINESS</h2>
+          <p class="intro">$5 / mois</p>
+          <p>Accès aux ressources business avancées.</p>
+        </article>
+
+        <article>
+          <h2>VIP</h2>
+          <p class="intro">$10 / mois</p>
+          <p>Accès à l'expérience premium.</p>
+        </article>
+      </section>
+
+      <p class="muted">
+        Les tarifs sont indicatifs. Les paiements et les accès premium
+        ne sont pas encore activés.
+      </p>
+
       <button id="logout" class="outline">Me déconnecter</button>
     </div>
   </section>
 </main>
-<footer>© <span id="year"></span> DDK Business. Think Big. Start Smart.</footer>
+
+<footer>
+  © <span id="year"></span> DDK Business. Think Big. Start Smart.
+</footer>
+
 <script type="module" src="app.js"></script>
-</body></html>
+</body>
+</html>
