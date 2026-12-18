@@ -2,56 +2,42 @@
 <html lang="fr">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#111111">
-  <meta name="description" content="DDK Business — Think Big. Start Smart.">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#090909">
+  <title>DDK Business — Think Big. Start Smart.</title>
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="stylesheet" href="styles.css">
-  <title>DDK Business</title>
 </head>
 <body>
-  <header class="top">
-    <div class="brand-mark">D</div>
-    <div><strong>DDK BUSINESS</strong><small>THINK BIG. START SMART.</small></div>
-    <button id="langBtn" class="ghost" aria-label="Changer de langue">FR / EN</button>
-  </header>
-  <main>
-    <section class="hero">
-      <span class="eyebrow" data-fr="PLATEFORME BUSINESS INTERNATIONALE" data-en="GLOBAL BUSINESS PLATFORM">PLATEFORME BUSINESS INTERNATIONALE</span>
-      <h1 data-fr="Transforme tes idées en opportunités." data-en="Turn your ideas into opportunities.">Transforme tes idées en opportunités.</h1>
-      <p data-fr="Apprends, découvre des opportunités et développe tes compétences entrepreneuriales." data-en="Learn, discover opportunities and grow your entrepreneurial skills.">Apprends, découvre des opportunités et développe tes compétences entrepreneuriales.</p>
-      <a class="button gold" href="#plans" data-fr="Découvrir les abonnements" data-en="Explore memberships">Découvrir les abonnements</a>
-    </section>
-
-    <section class="section">
-      <h2 data-fr="Explore DDK Business" data-en="Explore DDK Business">Explore DDK Business</h2>
-      <div class="tiles">
-        <article class="tile"><div class="symbol">▣</div><h3 data-fr="Formations" data-en="Training">Formations</h3><p data-fr="Des cours pratiques pour entreprendre." data-en="Practical courses to help you build a business.">Des cours pratiques pour entreprendre.</p></article>
-        <article class="tile"><div class="symbol">◇</div><h3 data-fr="Opportunités" data-en="Opportunities">Opportunités</h3><p data-fr="Des pistes commerciales à étudier." data-en="Business leads worth exploring.">Des pistes commerciales à étudier.</p></article>
-      </div>
-    </section>
-
-    <section class="section" id="plans">
-      <h2 data-fr="Choisis ton abonnement" data-en="Choose your membership">Choisis ton abonnement</h2>
-      <div class="plans">
-        <article class="plan"><h3>Starter</h3><div class="price">3 $<small>/ mois</small></div><p data-fr="Conseils et idées business." data-en="Business tips and ideas.">Conseils et idées business.</p><button class="button outline" data-plan="Starter" data-fr="Choisir Starter" data-en="Choose Starter">Choisir Starter</button></article>
-        <article class="plan featured"><span class="tag">POPULAR</span><h3>Business</h3><div class="price">5 $<small>/ mois</small></div><p data-fr="Formations et opportunités." data-en="Training and opportunities.">Formations et opportunités.</p><button class="button gold" data-plan="Business" data-fr="Choisir Business" data-en="Choose Business">Choisir Business</button></article>
-        <article class="plan"><h3>VIP</h3><div class="price">10 $<small>/ mois</small></div><p data-fr="Contenus premium et accompagnement." data-en="Premium content and guidance.">Contenus premium et accompagnement.</p><button class="button outline" data-plan="VIP" data-fr="Choisir VIP" data-en="Choose VIP">Choisir VIP</button></article>
-      </div>
-      <p class="notice" data-fr="Prototype : aucun paiement réel n'est effectué. Les prix et avantages restent à valider." data-en="Prototype: no real payment is processed. Prices and benefits are subject to confirmation.">Prototype : aucun paiement réel n'est effectué. Les prix et avantages restent à valider.</p>
-    </section>
-
-    <section class="section">
-      <h2 data-fr="Rejoins la communauté" data-en="Join the community">Rejoins la communauté</h2>
-      <form id="interestForm">
-        <label for="email" data-fr="Ton adresse e-mail" data-en="Your email address">Ton adresse e-mail</label>
-        <input id="email" type="email" placeholder="exemple@email.com" required>
-        <button class="button gold" type="submit" data-fr="Être informé du lancement" data-en="Notify me at launch">Être informé du lancement</button>
-      </form>
-      <p id="message" class="notice" role="status"></p>
-    </section>
-  </main>
-  <footer>© <span id="year"></span> DDK Business · Think Big. Start Smart.</footer>
-  <script src="app.js"></script>
-</body>
-</html>
+<header class="top"><div class="brand">DDK <span>BUSINESS</span></div><div class="tag">THINK BIG. START SMART.</div></header>
+<main>
+  <section class="hero">
+    <p class="eyebrow">YOUR NEXT CHAPTER STARTS HERE</p>
+    <h1>Construis tes ambitions.<br><em>Développe ton business.</em></h1>
+    <p class="intro">Formations pratiques et opportunités pour faire avancer tes projets, partout dans le monde.</p>
+    <a class="goldbutton" href="#member">Rejoindre DDK Business</a>
+  </section>
+  <section class="features">
+    <article><h2>Formations</h2><p>Développe tes compétences avec des contenus pratiques.</p></article>
+    <article><h2>Opportunités</h2><p>Découvre des pistes et ressources pour développer tes activités.</p></article>
+    <article><h2>Communauté</h2><p>Prépare-toi à apprendre, créer et progresser.</p></article>
+  </section>
+  <section class="member" id="member">
+    <p class="eyebrow">ESPACE MEMBRE</p><h2>Bienvenue chez DDK Business</h2>
+    <p class="muted">Crée ton compte ou connecte-toi avec ton adresse e-mail.</p>
+    <div id="auth-panel">
+      <label>Nom complet <input id="full-name" autocomplete="name" placeholder="Ton nom"></label>
+      <label>Adresse e-mail <input id="email" type="email" autocomplete="email" placeholder="nom@exemple.com" required></label>
+      <label>Mot de passe <input id="password" type="password" autocomplete="new-password" minlength="6" placeholder="Au moins 6 caractères" required></label>
+      <div class="actions"><button id="signup">Créer mon compte</button><button id="login" class="outline">Me connecter</button></div>
+      <p id="status" role="status" aria-live="polite"></p>
+    </div>
+    <div id="member-panel" hidden>
+      <p id="member-email"></p><p>Ton espace membre DDK Business est prêt à être développé.</p>
+      <button id="logout" class="outline">Me déconnecter</button>
+    </div>
+  </section>
+</main>
+<footer>© <span id="year"></span> DDK Business. Think Big. Start Smart.</footer>
+<script type="module" src="app.js"></script>
+</body></html>
