@@ -1,4 +1,3 @@
-
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
 
 const SUPABASE_URL = 'https://xyyhjdgyjsianlidquyz.supabase.co';
@@ -8,30 +7,106 @@ const supabase = createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY);
 
 const $ = (id) => document.getElementById(id);
 const status = $('status');
+
 const setStatus = (message) => {
-  status.textContent = message;
+  if (status) status.textContent = message;
 };
+
+// SUIVI DE PROGRESSION DES FORMATIONS
+
+let activeUserId = null;
+
+function progressStorageKey() {
+  return activeUserId
+    ? `ddk-course-progress-${activeUserId}`
+    : 'ddk-course-progress-guest';
+}
+
+function updateProgress() {
+  const checkboxes = document.querySelectorAll('.lesson-check');
+  const total = checkboxes.length;
+
+  if (!total) return;
+
+  const completed = [...checkboxes].filter(box => box.checked).length;
+  const percentage = Math.round((completed / total) * 100);
+
+  const progressText = $('progress-text');
+  const progressBar = $('course-progress');
+
+  if (progressText) {
+    progressText.textContent = `${percentage}%`;
+  }
+
+  if (progressBar) {
+    progressBar.value = percentage;
+  }
+}
+
+function loadProgress() {
+  const checkboxes = document.querySelectorAll('.lesson-check');
+
+  let savedProgress = [];
+
+  try {
+    savedProgress = JSON.parse(
+      localStorage.getItem(progressStorageKey()) || '[]'
+    );
+  } catch (error) {
+    savedProgress = [];
+  }
+
+  checkboxes.forEach((checkbox, index) => {
+    checkbox.checked = savedProgress.includes(index);
+
+    checkbox.addEventListener('change', () => {
+      const completed = [...checkboxes]
+        .map((box, i) => box.checked ? i : null)
+        .filter(i => i !== null);
+
+      localStorage.setItem(
+        progressStorageKey(),
+        JSON.stringify(completed)
+      );
+
+      updateProgress();
+    });
+  });
+
+  updateProgress();
+}
+
+// CONNEXION ET ESPACE MEMBRE
 
 async function showSession(session) {
   $('auth-panel').hidden = !!session;
   $('member-panel').hidden = !session;
 
+  activeUserId = session ? session.user.id : null;
+  loadProgress();
+
   if (session) {
     $('member-email').textContent = `Connecté : ${session.user.email}`;
 
-    await supabase.from('profiles').upsert({
+    const { error } = await supabase.from('profiles').upsert({
       id: session.user.id,
       full_name: session.user.user_metadata?.full_name || '',
       email: session.user.email
     });
+
+    if (error) {
+      console.error('Erreur profil :', error.message);
+    }
   }
 }
 
-// Création du bouton mot de passe oublié
+// MOT DE PASSE OUBLIÉ
+
 const forgotButton = document.createElement('button');
 forgotButton.textContent = 'Mot de passe oublié ?';
 forgotButton.type = 'button';
 forgotButton.style.marginTop = '12px';
+
 $('login').insertAdjacentElement('afterend', forgotButton);
 
 forgotButton.addEventListener('click', async () => {
@@ -51,6 +126,8 @@ forgotButton.addEventListener('click', async () => {
 
   setStatus('Lien envoyé ! Vérifie ta boîte e-mail.');
 });
+
+// CRÉATION DE COMPTE
 
 $('signup').addEventListener('click', async () => {
   const email = $('email').value.trim();
@@ -82,6 +159,8 @@ $('signup').addEventListener('click', async () => {
   }
 });
 
+// CONNEXION
+
 $('login').addEventListener('click', async () => {
   const email = $('email').value.trim();
   const password = $('password').value;
@@ -106,6 +185,8 @@ $('login').addEventListener('click', async () => {
   setStatus('Connexion réussie. Bienvenue !');
 });
 
+// DÉCONNEXION
+
 $('logout').addEventListener('click', async () => {
   const { error } = await supabase.auth.signOut();
 
@@ -115,7 +196,8 @@ $('logout').addEventListener('click', async () => {
   setStatus('Tu es déconnecté.');
 });
 
-// Détection du lien de récupération
+// RÉCUPÉRATION DU MOT DE PASSE
+
 supabase.auth.onAuthStateChange(async (event, session) => {
   if (event === 'PASSWORD_RECOVERY') {
     const newPassword = prompt('Entre ton nouveau mot de passe (6 caractères minimum) :');
@@ -138,8 +220,10 @@ supabase.auth.onAuthStateChange(async (event, session) => {
   await showSession(session);
 });
 
+// INITIALISATION
+
 const { data: { session } } = await supabase.auth.getSession();
 await showSession(session);
 
 $('year').textContent = new Date().getFullYear();
-  
+    
