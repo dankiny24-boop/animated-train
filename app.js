@@ -12,8 +12,27 @@ const setStatus = (message) => {
   if (status) status.textContent = message;
 };
 
-// RÉINITIALISATION DU MOT DE PASSE
+// VÉRIFICATION DES ÉLÉMENTS HTML
+const requiredElements = [
+  'auth-panel',
+  'member-panel',
+  'email',
+  'password',
+  'signup',
+  'login',
+  'logout',
+  'member-email',
+  'year'
+];
 
+const missingElements = requiredElements.filter(id => !$(id));
+
+if (missingElements.length) {
+  console.error('Éléments HTML manquants :', missingElements);
+  setStatus('Erreur : certains éléments de la page sont introuvables.');
+}
+
+// RÉINITIALISATION DU MOT DE PASSE
 let recoveryMode =
   window.location.hash.includes('type=recovery') ||
   new URLSearchParams(window.location.search).has('code');
@@ -60,7 +79,6 @@ if (recoveryMode) {
 }
 
 // SUIVI DES FORMATIONS
-
 let activeUserId = null;
 const COURSE_ID = 'first-business-small-capital';
 
@@ -168,22 +186,12 @@ async function loadProgress() {
 }
 
 document.querySelectorAll('.lesson-check').forEach((checkbox) => {
-  checkbox.addEventListener('change', saveProgress);
+  checkbox.addEventListener('change', () => {
+    void saveProgress();
+  });
 });
 
 // ESPACE MEMBRE
-
-async function showSession(session) {
-  if (recoveryMode) return;
-
-  $('auth-panel').hidden = !!session;
-  $('member-panel').hidden = !session;
-
-  activeUserId = session ? session.user.id : null;
-
-  await loadProgress();
-
-  if (session) 
 async function showSession(session) {
   if (recoveryMode) return;
 
@@ -213,10 +221,8 @@ async function showSession(session) {
     }
   }
 }
-  
 
 // ENREGISTRER LE NOUVEAU MOT DE PASSE
-
 $('save-new-password').addEventListener('click', async () => {
   const newPassword = $('new-password').value;
   const confirmPassword = $('confirm-password').value;
@@ -262,7 +268,6 @@ $('save-new-password').addEventListener('click', async () => {
 });
 
 // MOT DE PASSE OUBLIÉ
-
 const forgotButton = document.createElement('button');
 forgotButton.textContent = 'Mot de passe oublié ?';
 forgotButton.type = 'button';
@@ -289,7 +294,6 @@ forgotButton.addEventListener('click', async () => {
 });
 
 // CRÉATION DE COMPTE
-
 $('signup').addEventListener('click', async () => {
   const email = $('email').value.trim();
   const password = $('password').value;
@@ -321,7 +325,6 @@ $('signup').addEventListener('click', async () => {
 });
 
 // CONNEXION
-
 $('login').addEventListener('click', async () => {
   const email = $('email').value.trim();
   const password = $('password').value;
@@ -333,21 +336,28 @@ $('login').addEventListener('click', async () => {
   $('login').disabled = true;
   setStatus('Connexion en cours…');
 
-  const { data, error } = await supabase.auth.signInWithPassword({
-    email,
-    password
-  });
+  try {
+    const { data, error } = await supabase.auth.signInWithPassword({
+      email,
+      password
+    });
 
-  $('login').disabled = false;
+    if (error) {
+      setStatus(error.message);
+      return;
+    }
 
-  if (error) return setStatus(error.message);
-
-  await showSession(data.session);
-  setStatus('Connexion réussie. Bienvenue !');
+    await showSession(data.session);
+    setStatus('Connexion réussie. Bienvenue !');
+  } catch (error) {
+    console.error('Erreur de connexion :', error);
+    setStatus('Une erreur technique est survenue. Réessaie.');
+  } finally {
+    $('login').disabled = false;
+  }
 });
 
 // DÉCONNEXION
-
 $('logout').addEventListener('click', async () => {
   const { error } = await supabase.auth.signOut();
 
@@ -358,7 +368,6 @@ $('logout').addEventListener('click', async () => {
 });
 
 // DÉTECTION DE LA RÉINITIALISATION
-
 supabase.auth.onAuthStateChange((event, session) => {
   if (event === 'PASSWORD_RECOVERY') {
     showRecoveryPanel();
@@ -378,7 +387,6 @@ supabase.auth.onAuthStateChange((event, session) => {
 });
 
 // INITIALISATION
-
 const { data: { session } } = await supabase.auth.getSession();
 
 if (!recoveryMode) {
