@@ -183,12 +183,28 @@ async function showSession(session) {
 
   await loadProgress();
 
+  if (session) 
+async function showSession(session) {
+  if (recoveryMode) return;
+
+  $('auth-panel').hidden = !!session;
+  $('member-panel').hidden = !session;
+
+  activeUserId = session ? session.user.id : null;
+
+  await loadProgress();
+
   if (session) {
-    $('member-email').textContent = `Connecté : ${session.user.email}`;
+    const fullName =
+      session.user.user_metadata?.full_name?.trim() || '';
+
+    $('member-email').textContent = fullName
+      ? `Bienvenue, ${fullName} !`
+      : `Connecté : ${session.user.email}`;
 
     const { error } = await supabase.from('profiles').upsert({
       id: session.user.id,
-      full_name: session.user.user_metadata?.full_name || '',
+      full_name: fullName,
       email: session.user.email
     });
 
@@ -197,6 +213,7 @@ async function showSession(session) {
     }
   }
 }
+  
 
 // ENREGISTRER LE NOUVEAU MOT DE PASSE
 
