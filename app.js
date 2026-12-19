@@ -12,7 +12,54 @@ const setStatus = (message) => {
   if (status) status.textContent = message;
 };
 
-// PROGRESSION DES FORMATIONS
+// RÉINITIALISATION DU MOT DE PASSE
+
+let recoveryMode =
+  window.location.hash.includes('type=recovery') ||
+  new URLSearchParams(window.location.search).has('code');
+
+const recoveryPanel = document.createElement('div');
+recoveryPanel.id = 'recovery-panel';
+recoveryPanel.hidden = true;
+
+recoveryPanel.innerHTML = `
+  <p class="eyebrow">SÉCURITÉ DU COMPTE</p>
+  <h2>Créer un nouveau mot de passe</h2>
+  <p>Choisis un nouveau mot de passe pour ton compte DDK Business.</p>
+
+  <label>Nouveau mot de passe
+    <input id="new-password" type="password"
+      minlength="6" autocomplete="new-password"
+      placeholder="Au moins 6 caractères">
+  </label>
+
+  <label>Confirmer le nouveau mot de passe
+    <input id="confirm-password" type="password"
+      minlength="6" autocomplete="new-password"
+      placeholder="Confirme ton mot de passe">
+  </label>
+
+  <button id="save-new-password" type="button">
+    Enregistrer mon nouveau mot de passe
+  </button>
+
+  <p id="recovery-status" role="status" aria-live="polite"></p>
+`;
+
+$('auth-panel').insertAdjacentElement('afterend', recoveryPanel);
+
+function showRecoveryPanel() {
+  recoveryMode = true;
+  $('auth-panel').hidden = true;
+  $('member-panel').hidden = true;
+  recoveryPanel.hidden = false;
+}
+
+if (recoveryMode) {
+  showRecoveryPanel();
+}
+
+// SUIVI DES FORMATIONS
 
 let activeUserId = null;
 const COURSE_ID = 'first-business-small-capital';
@@ -60,7 +107,6 @@ function applyProgress(completedLessons) {
 async function saveProgress() {
   const completedLessons = getCheckedLessons();
 
-  // Sauvegarde locale
   localStorage.setItem(
     progressStorageKey(),
     JSON.stringify(completedLessons)
@@ -68,7 +114,6 @@ async function saveProgress() {
 
   updateProgress();
 
-  // Sauvegarde Supabase si le membre est connecté
   if (!activeUserId) return;
 
   const { error } = await supabase
@@ -83,8 +128,8 @@ async function saveProgress() {
     });
 
   if (error) {
-    console.error('Erreur de sauvegarde de progression :', error.message);
-    setStatus('Progression gardée sur ce téléphone. Synchronisation à réessayer.');
+    console.error('Erreur de sauvegarde :', error.message);
+    setStatus('Sauvegarde locale effectuée. Synchronisation à réessayer.');
   }
 }
 
@@ -109,11 +154,11 @@ async function loadProgress() {
 
     if (error) {
       console.error('Erreur de chargement :', error.message);
-      setStatus('Impossible de synchroniser la progression. Sauvegarde locale utilisée.');
+      setStatus('Synchronisation impossible. Sauvegarde locale utilisée.');
     } else if (data) {
       savedProgress = data.completed_lessons || [];
     } else if (savedProgress.length > 0) {
-      // Transfert de la sauvegarde locale vers Supabase
+      applyProgress(savedProgress);
       await saveProgress();
     }
   }
@@ -122,15 +167,15 @@ async function loadProgress() {
   localStorage.setItem(key, JSON.stringify(savedProgress));
 }
 
-// ÉCOUTE DES CASES À COCHER
-
 document.querySelectorAll('.lesson-check').forEach((checkbox) => {
   checkbox.addEventListener('change', saveProgress);
 });
 
-// CONNEXION ET ESPACE MEMBRE
+// ESPACE MEMBRE
 
 async function showSession(session) {
+  if (recoveryMode) return;
+
   $('auth-panel').hidden = !!session;
   $('member-panel').hidden = !session;
 
@@ -152,6 +197,52 @@ async function showSession(session) {
     }
   }
 }
+
+// ENREGISTRER LE NOUVEAU MOT DE PASSE
+
+$('save-new-password').addEventListener('click', async () => {
+  const newPassword = $('new-password').value;
+  const confirmPassword = $('confirm-password').value;
+  const recoveryStatus = $('recovery-status');
+  const button = $('save-new-password');
+
+  if (newPassword.length < 6) {
+    recoveryStatus.textContent =
+      'Le mot de passe doit contenir au moins 6 caractères.';
+    return;
+  }
+
+  if (newPassword !== confirmPassword) {
+    recoveryStatus.textContent =
+      'Les deux mots de passe ne correspondent pas.';
+    return;
+  }
+
+  button.disabled = true;
+  recoveryStatus.textContent = 'Modification du mot de passe en cours…';
+
+  const { data, error } = await supabase.auth.updateUser({
+    password: newPassword
+  });
+
+  button.disabled = false;
+
+  if (error) {
+    recoveryStatus.textContent =
+      'Erreur : ' + error.message +
+      '. Le lien est peut-être expiré. Demande un nouveau lien.';
+    return;
+  }
+
+  recoveryStatus.textContent = 'Mot de passe modifié avec succès !';
+
+  recoveryMode = false;
+  recoveryPanel.hidden = true;
+
+  await showSession(data.session);
+
+  setStatus('Ton nouveau mot de passe est enregistré. Bienvenue !');
+});
 
 // MOT DE PASSE OUBLIÉ
 
@@ -249,32 +340,20 @@ $('logout').addEventListener('click', async () => {
   setStatus('Tu es déconnecté.');
 });
 
-// RÉCUPÉRATION DU MOT DE PASSE ET CHANGEMENT DE SESSION
+// DÉTECTION DE LA RÉINITIALISATION
 
 supabase.auth.onAuthStateChange((event, session) => {
   if (event === 'PASSWORD_RECOVERY') {
-    queueMicrotask(async () => {
-      const newPassword = prompt(
-        'Entre ton nouveau mot de passe (6 caractères minimum) :'
-      );
-
-      if (newPassword && newPassword.length >= 6) {
-        const { error } = await supabase.auth.updateUser({
-          password: newPassword
-        });
-
-        if (error) {
-          setStatus(error.message);
-        } else {
-          setStatus('Mot de passe modifié avec succès !');
-        }
-      } else {
-        setStatus('Mot de passe trop court ou annulation.');
-      }
-    });
+    showRecoveryPanel();
+    return;
   }
 
-  if (event !== 'INITIAL_SESSION') {
+  if (event === 'INITIAL_SESSION' && recoveryMode) {
+    showRecoveryPanel();
+    return;
+  }
+
+  if (!recoveryMode && event !== 'INITIAL_SESSION') {
     queueMicrotask(() => {
       void showSession(session);
     });
@@ -284,6 +363,9 @@ supabase.auth.onAuthStateChange((event, session) => {
 // INITIALISATION
 
 const { data: { session } } = await supabase.auth.getSession();
-await showSession(session);
+
+if (!recoveryMode) {
+  await showSession(session);
+}
 
 $('year').textContent = new Date().getFullYear();
