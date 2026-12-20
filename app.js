@@ -12,17 +12,10 @@ const setStatus = (message) => {
   if (status) status.textContent = message;
 };
 
-// VÉRIFICATION DES ÉLÉMENTS HTML
+// VÉRIFICATION HTML
 const requiredElements = [
-  'auth-panel',
-  'member-panel',
-  'email',
-  'password',
-  'signup',
-  'login',
-  'logout',
-  'member-email',
-  'year'
+  'auth-panel', 'member-panel', 'email', 'password',
+  'signup', 'login', 'logout', 'member-email', 'year'
 ];
 
 const missingElements = requiredElements.filter(id => !$(id));
@@ -47,15 +40,13 @@ recoveryPanel.innerHTML = `
   <p>Choisis un nouveau mot de passe pour ton compte DDK Business.</p>
 
   <label>Nouveau mot de passe
-    <input id="new-password" type="password"
-      minlength="6" autocomplete="new-password"
-      placeholder="Au moins 6 caractères">
+    <input id="new-password" type="password" minlength="6"
+      autocomplete="new-password" placeholder="Au moins 6 caractères">
   </label>
 
   <label>Confirmer le nouveau mot de passe
-    <input id="confirm-password" type="password"
-      minlength="6" autocomplete="new-password"
-      placeholder="Confirme ton mot de passe">
+    <input id="confirm-password" type="password" minlength="6"
+      autocomplete="new-password" placeholder="Confirme ton mot de passe">
   </label>
 
   <button id="save-new-password" type="button">
@@ -74,9 +65,7 @@ function showRecoveryPanel() {
   recoveryPanel.hidden = false;
 }
 
-if (recoveryMode) {
-  showRecoveryPanel();
-}
+if (recoveryMode) showRecoveryPanel();
 
 // SUIVI DES FORMATIONS
 let activeUserId = null;
@@ -191,6 +180,80 @@ document.querySelectorAll('.lesson-check').forEach((checkbox) => {
   });
 });
 
+// ABONNEMENT ET ESSAI GRATUIT
+async function loadSubscription(userId) {
+  let panel = $('subscription-info');
+
+  if (!panel) {
+    panel = document.createElement('div');
+    panel.id = 'subscription-info';
+    panel.style.margin = '20px 0';
+    panel.style.padding = '18px';
+    panel.style.border = '1px solid #b89545';
+    panel.style.borderRadius = '12px';
+
+    $('member-email').insertAdjacentElement('afterend', panel);
+  }
+
+  panel.textContent = 'Chargement de ton abonnement...';
+
+  const { data, error } = await supabase
+    .from('subscriptions')
+    .select('plan, status, trial_started_at, trial_ends_at')
+    .eq('user_id', userId)
+    .maybeSingle();
+
+  if (error) {
+    console.error('Erreur abonnement :', error.message);
+    panel.textContent = 'Impossible de charger ton abonnement.';
+    return;
+  }
+
+  if (!data) {
+    panel.textContent = 'Aucun abonnement trouvé pour ce compte.';
+    return;
+  }
+
+  const planNames = {
+    starter: 'STARTER',
+    business: 'BUSINESS',
+    vip: 'VIP'
+  };
+
+  const endDate = new Date(data.trial_ends_at);
+  const remaining = endDate.getTime() - Date.now();
+
+  if (data.status === 'trialing' && remaining > 0) {
+    const hours = Math.floor(remaining / 3600000);
+    const minutes = Math.floor((remaining % 3600000) / 60000);
+
+    panel.innerHTML = `
+      <h3>Ton essai gratuit est actif</h3>
+      <p>Forfait : ${planNames[data.plan] || data.plan}</p>
+      <p>Temps restant : ${hours} h ${minutes} min</p>
+      <p>Fin de l'essai : ${endDate.toLocaleString('fr-FR')}</p>
+      <p>Aucun paiement automatique ne sera effectué.</p>
+    `;
+  } else if (data.status === 'trialing' && remaining <= 0) {
+    panel.innerHTML = `
+      <h3>Ton essai gratuit est terminé</h3>
+      <p>Ton essai de 48 heures est arrivé à expiration.</p>
+      <p>Choisis un abonnement pour continuer.</p>
+    `;
+  } else if (data.status === 'active') {
+    panel.innerHTML = `
+      <h3>Ton abonnement est actif</h3>
+      <p>Forfait : ${planNames[data.plan] || data.plan}</p>
+    `;
+  } else {
+    panel.innerHTML = `
+      <h3>Statut de ton abonnement</h3>
+      <p>Forfait : ${planNames[data.plan] || data.plan}</p>
+      <p>Statut : ${data.status}</p>
+    `;
+  }
+}
+
 // ESPACE MEMBRE
 async function showSession(session) {
   if (recoveryMode) return;
@@ -209,6 +272,8 @@ async function showSession(session) {
     $('member-email').textContent = fullName
       ? `Bienvenue, ${fullName} !`
       : `Connecté : ${session.user.email}`;
+
+    await loadSubscription(session.user.id);
 
     const { error } = await supabase.from('profiles').upsert({
       id: session.user.id,
@@ -300,27 +365,36 @@ $('signup').addEventListener('click', async () => {
   const fullName = $('full-name').value.trim();
 
   if (!email || password.length < 6) {
-    return setStatus('Entre un e-mail valide et un mot de passe de 6 caractères minimum.');
+    return setStatus(
+      'Entre un e-mail valide et un mot de passe de 6 caractères minimum.'
+    );
   }
 
   $('signup').disabled = true;
   setStatus('Création du compte en cours…');
 
-  const { data, error } = await supabase.auth.signUp({
-    email,
-    password,
-    options: { data: { full_name: fullName } }
-  });
+  try {
+    const { data, error } = await supabase.auth.signUp({
+      email,
+      password,
+      options: { data: { full_name: fullName } }
+    });
 
-  $('signup').disabled = false;
+    if (error) return setStatus(error.message);
 
-  if (error) return setStatus(error.message);
-
-  if (data.session) {
-    await showSession(data.session);
-    setStatus('Compte créé. Bienvenue chez DDK Business !');
-  } else {
-    setStatus('Compte créé. Vérifie ta boîte e-mail pour confirmer ton adresse.');
+    if (data.session) {
+      await showSession(data.session);
+      setStatus('Compte créé. Bienvenue chez DDK Business !');
+    } else {
+      setStatus(
+        'Compte créé. Vérifie ta boîte e-mail pour confirmer ton adresse.'
+      );
+    }
+  } catch (error) {
+    console.error(error);
+    setStatus('Une erreur technique est survenue.');
+  } finally {
+    $('signup').disabled = false;
   }
 });
 
