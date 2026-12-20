@@ -283,9 +283,8 @@ async function loadAdminMembers() {
     .order('created_at', { ascending: false });
 
   if (profileError) {
-    console.error('Erreur chargement profils :', profileError.message);
     count.textContent = 'Impossible de charger les membres.';
-    result.textContent = 'Vérifie les autorisations Supabase.';
+    result.textContent = profileError.message;
     return;
   }
 
@@ -293,30 +292,26 @@ async function loadAdminMembers() {
     profile => profile.id !== activeUserId
   );
 
-  const { data: subscriptions, error: subscriptionError } = await supabase
-    .from('subscriptions')
-    .select('user_id, plan, status, trial_ends_at');
+  const { data: subscriptions, error: subscriptionError } =
+    await supabase
+      .from('subscriptions')
+      .select('user_id, plan, status, trial_ends_at');
 
   if (subscriptionError) {
-    console.error('Erreur abonnements :', subscriptionError.message);
     count.textContent = `Nombre de membres : ${members.length}`;
-    result.textContent = 'Impossible de charger les abonnements.';
+    result.textContent = subscriptionError.message;
     return;
   }
 
   const subscriptionMap = new Map(
-    (subscriptions || []).map(subscription => [
-      subscription.user_id,
-      subscription
-    ])
+    (subscriptions || []).map(item => [item.user_id, item])
   );
 
   count.textContent = `Nombre de membres : ${members.length}`;
-
   result.replaceChildren();
 
   if (!members.length) {
-    result.textContent = 'Aucun membre à afficher pour le moment.';
+    result.textContent = 'Aucun membre à afficher.';
     return;
   }
 
@@ -324,30 +319,24 @@ async function loadAdminMembers() {
     const subscription = subscriptionMap.get(member.id);
 
     const card = document.createElement('article');
-
     card.style.cssText =
-      'margin:12px 0;padding:14px;border:1px solid #555;border-radius:10px;background:#191919;overflow-wrap:anywhere;';
+      'margin:12px 0;padding:16px;border:1px solid #b89545;border-radius:10px;background:#191919;color:white;overflow-wrap:anywhere;';
 
     const title = document.createElement('h3');
-    title.textContent =
-      member.full_name || `Membre ${index + 1}`;
+    title.textContent = member.full_name || `Membre ${index + 1}`;
 
     const email = document.createElement('p');
     email.textContent = member.email || 'E-mail non renseigné';
 
-    const plan = document.createElement('p');
+    const planText = document.createElement('p');
+    const statusText = document.createElement('p');
+    const date = document.createElement('p');
 
     const planNames = {
       starter: 'STARTER',
       business: 'BUSINESS',
       vip: 'VIP'
     };
-
-    plan.textContent = subscription
-      ? `Forfait : ${planNames[subscription.plan] || subscription.plan}`
-      : 'Forfait : non renseigné';
-
-    const status = document.createElement('p');
 
     const statusNames = {
       trialing: 'Essai gratuit',
@@ -356,30 +345,143 @@ async function loadAdminMembers() {
       cancelled: 'Abonnement annulé'
     };
 
-    status.textContent = subscription
-      ? `Statut : ${statusNames[subscription.status] || subscription.status}`
-      : 'Statut : aucun abonnement trouvé';
+    function refreshDetails() {
+      if (!subscription) {
+        planText.textContent = 'Forfait : aucun abonnement';
+        statusText.textContent = 'Statut : non renseigné';
+        date.textContent = '';
+        return;
+      }
 
-    status.style.color =
-      subscription?.status === 'active'
-        ? '#75d69a'
-        : subscription?.status === 'expired'
-          ? '#e7a36a'
-          : '#d6b45b';
+      planText.textContent =
+        `Forfait : ${planNames[subscription.plan] || subscription.plan}`;
 
-    const date = document.createElement('p');
+      statusText.textContent =
+        `Statut : ${statusNames[subscription.status] || subscription.status}`;
 
-    if (subscription?.trial_ends_at) {
-      date.textContent =
-        `Fin de l'essai : ${new Date(subscription.trial_ends_at).toLocaleString('fr-FR')}`;
-    } else {
-      date.textContent = '';
+      date.textContent = subscription.trial_ends_at
+        ? `Fin de l'essai : ${new Date(subscription.trial_ends_at).toLocaleString('fr-FR')}`
+        : '';
     }
 
-    card.append(title, email, plan, status, date);
+    refreshDetails();
+
+    const separator = document.createElement('hr');
+    separator.style.borderColor = '#555';
+
+    const editTitle = document.createElement('h4');
+    editTitle.textContent = 'GESTION DE L’ABONNEMENT';
+    editTitle.style.color = '#d6b45b';
+
+    const planLabel = document.createElement('label');
+    planLabel.textContent = 'Choisir une formule : ';
+
+    const planSelect = document.createElement('select');
+    planSelect.style.cssText =
+      'display:block;width:100%;padding:12px;margin:8px 0;background:#222;color:white;border:1px solid #b89545;border-radius:6px;';
+
+    [
+      ['starter', 'STARTER — 5 $ / mois'],
+      ['business', 'BUSINESS — 10 $ / mois'],
+      ['vip', 'VIP — 20 $ / mois']
+    ].forEach(([value, label]) => {
+      const option = document.createElement('option');
+      option.value = value;
+      option.textContent = label;
+      planSelect.append(option);
+    });
+
+    const statusLabel = document.createElement('label');
+    statusLabel.textContent = 'Choisir le statut : ';
+
+    const statusSelect = document.createElement('select');
+    statusSelect.style.cssText = planSelect.style.cssText;
+
+    [
+      ['trialing', 'Essai gratuit'],
+      ['active', 'Abonnement actif'],
+      ['expired', 'Essai terminé'],
+      ['cancelled', 'Abonnement annulé']
+    ].forEach(([value, label]) => {
+      const option = document.createElement('option');
+      option.value = value;
+      option.textContent = label;
+      statusSelect.append(option);
+    });
+
+    if (subscription) {
+      planSelect.value = subscription.plan;
+      statusSelect.value = subscription.status;
+    }
+
+    const saveButton = document.createElement('button');
+    saveButton.type = 'button';
+    saveButton.textContent = 'Enregistrer les modifications';
+    saveButton.style.cssText =
+      'width:100%;padding:13px;margin-top:12px;background:#b89545;color:#111;border:0;border-radius:7px;font-weight:bold;';
+
+    const feedback = document.createElement('p');
+    feedback.setAttribute('role', 'status');
+
+    saveButton.addEventListener('click', async () => {
+      if (!subscription) {
+        feedback.textContent =
+          'Aucun abonnement existant à modifier.';
+        return;
+      }
+
+      saveButton.disabled = true;
+      feedback.textContent = 'Enregistrement en cours...';
+
+      const { data, error } = await supabase
+        .from('subscriptions')
+        .update({
+          plan: planSelect.value,
+          status: statusSelect.value
+        })
+        .eq('user_id', member.id)
+        .select('user_id, plan, status, trial_ends_at')
+        .maybeSingle();
+
+      saveButton.disabled = false;
+
+      if (error) {
+        feedback.textContent = 'Erreur : ' + error.message;
+        return;
+      }
+
+      if (!data) {
+        feedback.textContent =
+          'Aucune modification enregistrée. Vérifie les autorisations.';
+        return;
+      }
+
+      Object.assign(subscription, data);
+      refreshDetails();
+      feedback.textContent = 'Modifications enregistrées avec succès !';
+    });
+
+    planLabel.append(planSelect);
+    statusLabel.append(statusSelect);
+
+    card.append(
+      title,
+      email,
+      planText,
+      statusText,
+      date,
+      separator,
+      editTitle,
+      planLabel,
+      statusLabel,
+      saveButton,
+      feedback
+    );
+
     result.append(card);
   });
 }
+
 
 // AFFICHAGE ADMINISTRATEUR
 
