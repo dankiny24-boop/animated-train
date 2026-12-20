@@ -205,7 +205,7 @@ async function loadSubscription(userId) {
 
   if (error) {
     console.error('Erreur abonnement :', error.message);
-    panel.textContent = 'Impossible de charger ton abonnement.';
+    panel.textContent = 'Erreur abonnement : ' + error.message;
     return;
   }
 
