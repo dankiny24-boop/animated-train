@@ -1,4 +1,3 @@
-
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
 
 const SUPABASE_URL = 'https://xyyhjdgyjsianlidquyz.supabase.co';
@@ -7,21 +6,27 @@ const SUPABASE_PUBLISHABLE_KEY = 'sb_publishable_MpHN5GBYyvkP5P1oTfjVZg_6OP1xHer
 const supabase = createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY);
 
 const $ = id => document.getElementById(id);
+
 const setStatus = message => {
   if ($('status')) $('status').textContent = message;
 };
 
 let activeUserId = null;
+let isAdmin = false;
+
 let recoveryMode =
   window.location.hash.includes('type=recovery') ||
   new URLSearchParams(window.location.search).has('code');
 
 const COURSE_ID = 'first-business-small-capital';
+const ADMIN_EMAIL = 'ddkbusiness24@gmail.com';
 
 // RÉINITIALISATION DU MOT DE PASSE
+
 const recoveryPanel = document.createElement('div');
 recoveryPanel.id = 'recovery-panel';
 recoveryPanel.hidden = true;
+
 recoveryPanel.innerHTML = `
   <h2>Créer un nouveau mot de passe</h2>
   <label>Nouveau mot de passe
@@ -48,6 +53,7 @@ function showRecoveryPanel() {
 if (recoveryMode) showRecoveryPanel();
 
 // PROGRESSION DES FORMATIONS
+
 function progressStorageKey() {
   return activeUserId
     ? `ddk-course-progress-${activeUserId}`
@@ -62,6 +68,7 @@ function getCheckedLessons() {
 
 function updateProgress() {
   const boxes = document.querySelectorAll('.lesson-check');
+
   if (!boxes.length) {
     $('progress-text').textContent = '0%';
     $('course-progress').value = 0;
@@ -145,16 +152,74 @@ async function loadProgress() {
   }
 
   applyProgress(saved);
-  localStorage.setItem(progressStorageKey(), JSON.stringify(saved));
+
+  localStorage.setItem(
+    progressStorageKey(),
+    JSON.stringify(saved)
+  );
 }
 
-// ABONNEMENT
+// VÉRIFICATION DE L'ADMINISTRATEUR
+
+async function checkAdmin(userId) {
+  const { data, error } = await supabase
+    .from('admin_users')
+    .select('user_id')
+    .eq('user_id', userId)
+    .maybeSingle();
+
+  if (error) {
+    console.error('Erreur vérification administrateur :', error.message);
+    isAdmin = false;
+    return false;
+  }
+
+  isAdmin = !!data;
+  return isAdmin;
+}
+
+// AFFICHAGE DE L'ESPACE ADMINISTRATION
+
+function showAdminPanel() {
+  let panel = $('admin-info');
+
+  if (!panel) {
+    panel = document.createElement('div');
+    panel.id = 'admin-info';
+
+    panel.style.cssText =
+      'margin:20px 0;padding:18px;border:1px solid #b89545;border-radius:12px;background:#111;color:#fff;';
+
+    $('member-email').insertAdjacentElement('afterend', panel);
+  }
+
+  panel.hidden = false;
+
+  panel.innerHTML = `
+    <h2 style="color:#d6b45b;">ADMINISTRATION DDK BUSINESS</h2>
+    <p>Bienvenue dans ton espace administrateur.</p>
+    <p>Accès permanent aux formations.</p>
+    <p>Compte officiel : ${ADMIN_EMAIL}</p>
+  `;
+
+  const subscriptionPanel = $('subscription-info');
+
+  if (subscriptionPanel) {
+    subscriptionPanel.textContent =
+      'Accès administrateur permanent. Aucun abonnement requis.';
+    subscriptionPanel.hidden = false;
+  }
+}
+
+// ABONNEMENT DES MEMBRES
+
 async function loadSubscription(userId) {
   let panel = $('subscription-info');
 
   if (!panel) {
     panel = document.createElement('div');
     panel.id = 'subscription-info';
+
     panel.style.margin = '20px 0';
     panel.style.padding = '18px';
     panel.style.border = '1px solid #b89545';
@@ -163,6 +228,7 @@ async function loadSubscription(userId) {
     $('member-email').insertAdjacentElement('afterend', panel);
   }
 
+  panel.hidden = false;
   panel.textContent = 'Chargement de ton abonnement...';
 
   const { data, error } = await supabase
@@ -202,6 +268,7 @@ async function loadSubscription(userId) {
       <p>Fin de l'essai : ${endDate.toLocaleString('fr-FR')}</p>
       <p>Aucun paiement automatique ne sera effectué.</p>
     `;
+
     return true;
   }
 
@@ -210,6 +277,7 @@ async function loadSubscription(userId) {
       <h3>Ton abonnement est actif</h3>
       <p>Forfait : ${names[data.plan] || data.plan}</p>
     `;
+
     return true;
   }
 
@@ -221,12 +289,12 @@ async function loadSubscription(userId) {
   return false;
 }
 
-// CHARGEMENT SÉCURISÉ DES LEÇONS
+// CHARGEMENT DES LEÇONS PROTÉGÉES PAR SUPABASE
+
 async function loadCourseLessons() {
   const container = $('course-list');
 
   container.replaceChildren();
-
   container.textContent = 'Chargement des formations...';
 
   const { data, error } = await supabase
@@ -239,17 +307,22 @@ async function loadCourseLessons() {
 
   if (error) {
     console.error('Erreur formations :', error.message);
+
     const message = document.createElement('p');
+
     message.textContent =
       'Accès aux formations indisponible. Vérifie ton abonnement ou réessaie.';
+
     container.append(message);
     return;
   }
 
   if (!data || data.length === 0) {
     const message = document.createElement('p');
+
     message.textContent =
       'Aucune formation accessible. Ton essai est peut-être terminé ou aucun abonnement actif n’a été trouvé.';
+
     container.append(message);
     return;
   }
@@ -258,14 +331,21 @@ async function loadCourseLessons() {
     const article = document.createElement('article');
 
     const heading = document.createElement('h3');
-    heading.textContent = `Leçon ${lesson.position} : ${lesson.title}`;
+
+    heading.textContent =
+      `Leçon ${lesson.position} : ${lesson.title}`;
 
     const label = document.createElement('label');
+
     const checkbox = document.createElement('input');
+
     checkbox.type = 'checkbox';
     checkbox.className = 'lesson-check';
 
-    label.append(checkbox, document.createTextNode(' Leçon terminée'));
+    label.append(
+      checkbox,
+      document.createTextNode(' Leçon terminée')
+    );
 
     const paragraph = document.createElement('p');
     paragraph.textContent = lesson.content;
@@ -279,7 +359,8 @@ async function loadCourseLessons() {
   });
 }
 
-// ESPACE MEMBRE
+// ESPACE MEMBRE ET ADMINISTRATEUR
+
 async function showSession(session) {
   if (recoveryMode) return;
 
@@ -288,9 +369,20 @@ async function showSession(session) {
 
   activeUserId = session ? session.user.id : null;
 
+  const adminPanel = $('admin-info');
+
   if (!session) {
+    isAdmin = false;
+
+    if (adminPanel) adminPanel.hidden = true;
+
+    const subscriptionPanel = $('subscription-info');
+
+    if (subscriptionPanel) subscriptionPanel.hidden = true;
+
     $('course-list').textContent =
       'Connecte-toi à ton compte pour accéder à la formation.';
+
     applyProgress([]);
     return;
   }
@@ -314,13 +406,23 @@ async function showSession(session) {
     console.error('Erreur profil :', profileError.message);
   }
 
-  await loadSubscription(session.user.id);
+  const admin = await checkAdmin(session.user.id);
+
+  if (admin) {
+    showAdminPanel();
+  } else {
+    if (adminPanel) adminPanel.hidden = true;
+    await loadSubscription(session.user.id);
+  }
+
   await loadCourseLessons();
   await loadProgress();
 }
 
 // MOT DE PASSE OUBLIÉ
+
 const forgotButton = document.createElement('button');
+
 forgotButton.textContent = 'Mot de passe oublié ?';
 forgotButton.type = 'button';
 forgotButton.style.marginTop = '12px';
@@ -341,10 +443,15 @@ forgotButton.addEventListener('click', async () => {
     redirectTo: 'https://dankiny24-boop.github.io/animated-train/'
   });
 
-  setStatus(error ? error.message : 'Lien envoyé ! Vérifie ta boîte e-mail.');
+  setStatus(
+    error
+      ? error.message
+      : 'Lien envoyé ! Vérifie ta boîte e-mail.'
+  );
 });
 
 // ENREGISTRER LE NOUVEAU MOT DE PASSE
+
 $('save-new-password').addEventListener('click', async () => {
   const password = $('new-password').value;
   const confirm = $('confirm-password').value;
@@ -352,12 +459,14 @@ $('save-new-password').addEventListener('click', async () => {
   const button = $('save-new-password');
 
   if (password.length < 6) {
-    output.textContent = 'Le mot de passe doit contenir au moins 6 caractères.';
+    output.textContent =
+      'Le mot de passe doit contenir au moins 6 caractères.';
     return;
   }
 
   if (password !== confirm) {
-    output.textContent = 'Les deux mots de passe ne correspondent pas.';
+    output.textContent =
+      'Les deux mots de passe ne correspondent pas.';
     return;
   }
 
@@ -379,17 +488,21 @@ $('save-new-password').addEventListener('click', async () => {
   recoveryPanel.hidden = true;
 
   await showSession(data.session);
+
   setStatus('Mot de passe modifié avec succès !');
 });
 
 // CRÉATION DE COMPTE
+
 $('signup').addEventListener('click', async () => {
   const email = $('email').value.trim();
   const password = $('password').value;
   const fullName = $('full-name').value.trim();
 
   if (!email || password.length < 6) {
-    setStatus('Entre un e-mail valide et un mot de passe de 6 caractères minimum.');
+    setStatus(
+      'Entre un e-mail valide et un mot de passe de 6 caractères minimum.'
+    );
     return;
   }
 
@@ -400,7 +513,9 @@ $('signup').addEventListener('click', async () => {
     const { data, error } = await supabase.auth.signUp({
       email,
       password,
-      options: { data: { full_name: fullName } }
+      options: {
+        data: { full_name: fullName }
+      }
     });
 
     if (error) {
@@ -410,9 +525,12 @@ $('signup').addEventListener('click', async () => {
 
     if (data.session) {
       await showSession(data.session);
+
       setStatus('Compte créé. Bienvenue chez DDK Business !');
     } else {
-      setStatus('Compte créé. Vérifie ta boîte e-mail pour confirmer ton adresse.');
+      setStatus(
+        'Compte créé. Vérifie ta boîte e-mail pour confirmer ton adresse.'
+      );
     }
   } catch (error) {
     console.error(error);
@@ -423,6 +541,7 @@ $('signup').addEventListener('click', async () => {
 });
 
 // CONNEXION
+
 $('login').addEventListener('click', async () => {
   const email = $('email').value.trim();
   const password = $('password').value;
@@ -447,6 +566,7 @@ $('login').addEventListener('click', async () => {
     }
 
     await showSession(data.session);
+
     setStatus('Connexion réussie. Bienvenue !');
   } catch (error) {
     console.error(error);
@@ -457,6 +577,7 @@ $('login').addEventListener('click', async () => {
 });
 
 // DÉCONNEXION
+
 $('logout').addEventListener('click', async () => {
   const { error } = await supabase.auth.signOut();
 
@@ -466,10 +587,12 @@ $('logout').addEventListener('click', async () => {
   }
 
   await showSession(null);
+
   setStatus('Tu es déconnecté.');
 });
 
 // ÉVÉNEMENTS DE SESSION
+
 supabase.auth.onAuthStateChange((event, session) => {
   if (event === 'PASSWORD_RECOVERY') {
     showRecoveryPanel();
@@ -484,7 +607,10 @@ supabase.auth.onAuthStateChange((event, session) => {
 });
 
 // INITIALISATION
-const { data: { session } } = await supabase.auth.getSession();
+
+const {
+  data: { session }
+} = await supabase.auth.getSession();
 
 if (!recoveryMode) {
   await showSession(session);
