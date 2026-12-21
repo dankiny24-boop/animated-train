@@ -15,7 +15,7 @@ const supabase = createClient(
 const ADMIN_EMAIL = 'ddkbusiness24@gmail.com';
 
 // Remplacer cette valeur dans GitHub par le numéro officiel DDK.
-const AIRTEL_RECEIVING_NUMBER = 'NUMERO_AIRTEL_DDK_A_CONFIGURER';
+const AIRTEL_RECEIVING_NUMBER = '+243979003845';
 
 const $ = id => document.getElementById(id);
 
