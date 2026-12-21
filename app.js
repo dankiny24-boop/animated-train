@@ -1,25 +1,32 @@
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
 
+// ==========================================
+// CONFIGURATION DDK BUSINESS
+// ==========================================
+
 const SUPABASE_URL = 'https://xyyhjdgyjsianlidquyz.supabase.co';
 const SUPABASE_PUBLISHABLE_KEY = 'sb_publishable_MpHN5GBYyvkP5P1oTfjVZg_6OP1xHer';
 
-const supabase = createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY);
-const $ = id => document.getElementById(id);
-const setStatus = message => {
-  if ($('status')) $('status').textContent = message;
-};
+const supabase = createClient(
+  SUPABASE_URL,
+  SUPABASE_PUBLISHABLE_KEY
+);
 
-let activeUserId = null;
-let isAdmin = false;
-let recoveryMode =
-  window.location.hash.includes('type=recovery') ||
-  new URLSearchParams(window.location.search).has('code');
-
-const COURSE_ID = 'first-business-small-capital';
 const ADMIN_EMAIL = 'ddkbusiness24@gmail.com';
 
-// À CONFIGURER AVANT LES PREMIERS PAIEMENTS
+// Remplacer cette valeur dans GitHub par le numéro officiel DDK.
 const AIRTEL_RECEIVING_NUMBER = 'NUMERO_AIRTEL_DDK_A_CONFIGURER';
+
+const $ = id => document.getElementById(id);
+
+const setStatus = message => {
+  const element = $('status');
+  if (element) element.textContent = message;
+};
+
+let activeUser = null;
+let activeUserId = null;
+let isAdmin = false;
 
 const PLANS = {
   starter: { name: 'STARTER', amount: 5 },
@@ -27,602 +34,242 @@ const PLANS = {
   vip: { name: 'VIP', amount: 20 }
 };
 
-// TITRE DE L'ESPACE
-function updateSpaceTitle(admin) {
-  const title = $('member-space-title');
-  if (title) {
-    title.textContent = admin
-      ? 'ESPACE ADMINISTRATION'
-      : 'ESPACE MEMBRE';
+const LESSONS = [
+  {
+    title: 'Leçon 1 — Trouver une idée rentable',
+    content: 'Identifie un problème réel autour de toi. Observe les besoins des habitants, les produits recherchés et les services qui manquent. Une bonne idée répond à un besoin.'
+  },
+  {
+    title: 'Leçon 2 — Étudier le marché',
+    content: 'Observe tes futurs clients, les concurrents, les prix et la demande. Discute avec des acheteurs potentiels avant d’investir ton argent.'
+  },
+  {
+    title: 'Leçon 3 — Démarrer avec peu d’argent',
+    content: 'Commence petit. Utilise les ressources disponibles, teste ton idée et évite les dépenses inutiles. Réinvestis progressivement les bénéfices.'
+  },
+  {
+    title: 'Leçon 4 — Trouver ses premiers clients',
+    content: 'Présente ton activité sur WhatsApp, les réseaux sociaux et grâce au bouche-à-oreille. Sois sérieux, réponds rapidement et respecte tes engagements.'
+  },
+  {
+    title: 'Leçon 5 — Gérer et développer ses bénéfices',
+    content: 'Note tes recettes et tes dépenses. Sépare l’argent personnel de celui du business. Analyse tes résultats et réinvestis intelligemment.'
   }
-}
-updateSpaceTitle(false);
+];
 
-// RÉINITIALISATION DU MOT DE PASSE
-const recoveryPanel = document.createElement('div');
-recoveryPanel.id = 'recovery-panel';
-recoveryPanel.hidden = true;
-recoveryPanel.innerHTML = `
-  <h2>Créer un nouveau mot de passe</h2>
-  <label>Nouveau mot de passe
-    <input id="new-password" type="password" minlength="6">
-  </label>
-  <label>Confirmer le nouveau mot de passe
-    <input id="confirm-password" type="password" minlength="6">
-  </label>
-  <button id="save-new-password" type="button">
-    Enregistrer mon nouveau mot de passe
-  </button>
-  <p id="recovery-status" role="status"></p>
-`;
-$('auth-panel').insertAdjacentElement('afterend', recoveryPanel);
+// ==========================================
+// OUTILS
+// ==========================================
 
-function showRecoveryPanel() {
-  recoveryMode = true;
-  $('auth-panel').hidden = true;
-  $('member-panel').hidden = true;
-  recoveryPanel.hidden = false;
-}
-if (recoveryMode) showRecoveryPanel();
+function createElement(tag, content, parent) {
+  const element = document.createElement(tag);
 
-// PROGRESSION DES FORMATIONS
-function progressStorageKey() {
-  return activeUserId
-    ? `ddk-course-progress-${activeUserId}`
-    : 'ddk-course-progress-guest';
-}
-
-function getCheckedLessons() {
-  return [...document.querySelectorAll('.lesson-check')]
-    .map((box, index) => box.checked ? index : null)
-    .filter(index => index !== null);
-}
-
-function updateProgress() {
-  const boxes = document.querySelectorAll('.lesson-check');
-  if (!boxes.length) {
-    if ($('progress-text')) $('progress-text').textContent = '0%';
-    if ($('course-progress')) $('course-progress').value = 0;
-    return;
+  if (content !== undefined && content !== null) {
+    element.textContent = content;
   }
-  const percentage = Math.round(
-    getCheckedLessons().length / boxes.length * 100
-  );
-  if ($('progress-text')) $('progress-text').textContent = `${percentage}%`;
-  if ($('course-progress')) $('course-progress').value = percentage;
+
+  if (parent) parent.appendChild(element);
+
+  return element;
 }
 
-function applyProgress(completed) {
-  document.querySelectorAll('.lesson-check').forEach((box, index) => {
-    box.checked = completed.includes(index);
-  });
-  updateProgress();
+function showMemberPanel() {
+  if ($('auth-panel')) $('auth-panel').hidden = true;
+  if ($('member-panel')) $('member-panel').hidden = false;
 }
 
-async function saveProgress() {
-  const completed = getCheckedLessons();
-  localStorage.setItem(progressStorageKey(), JSON.stringify(completed));
-  updateProgress();
+function showAuthPanel() {
+  if ($('auth-panel')) $('auth-panel').hidden = false;
+  if ($('member-panel')) $('member-panel').hidden = true;
+}
 
-  if (!activeUserId) return;
+function friendlyError(error) {
+  console.error(error);
+
+  const message = error?.message || 'Une erreur est survenue.';
+
+  if (message.includes('Invalid login credentials')) {
+    return 'Adresse e-mail ou mot de passe incorrect.';
+  }
+
+  if (message.includes('Email not confirmed')) {
+    return 'Confirme ton adresse e-mail avant de te connecter.';
+  }
+
+  if (message.includes('email rate limit exceeded')) {
+    return 'Trop de tentatives. Attends un moment avant de réessayer.';
+  }
+
+  return message;
+}
+
+// ==========================================
+// INSCRIPTION
+// ==========================================
+
+async function createProfile(user) {
+  const fullName = $('full-name')?.value.trim() || '';
 
   const { error } = await supabase
-    .from('course_progress')
+    .from('profiles')
     .upsert({
-      user_id: activeUserId,
-      course_id: COURSE_ID,
-      completed_lessons: completed,
-      updated_at: new Date().toISOString()
-    }, { onConflict: 'user_id,course_id' });
+      id: user.id,
+      full_name: fullName,
+      email: user.email
+    });
 
-  if (error) {
-    console.error('Erreur progression :', error.message);
-    setStatus('Progression enregistrée localement. Synchronisation à réessayer.');
-  }
+  if (error) throw error;
 }
 
-async function loadProgress() {
-  let saved = [];
-  try {
-    saved = JSON.parse(
-      localStorage.getItem(progressStorageKey()) || '[]'
-    );
-    if (!Array.isArray(saved)) saved = [];
-  } catch {
-    saved = [];
-  }
-
-  if (activeUserId) {
-    const { data, error } = await supabase
-      .from('course_progress')
-      .select('completed_lessons')
-      .eq('user_id', activeUserId)
-      .eq('course_id', COURSE_ID)
-      .maybeSingle();
-
-    if (error) {
-      console.error('Erreur chargement progression :', error.message);
-    } else if (data) {
-      saved = data.completed_lessons || [];
-    } else if (saved.length) {
-      applyProgress(saved);
-      await saveProgress();
-    }
-  }
-
-  applyProgress(saved);
-  localStorage.setItem(progressStorageKey(), JSON.stringify(saved));
-}
-
-// VÉRIFICATION ADMINISTRATEUR
-async function checkAdmin(userId) {
+async function createTrialIfMissing(userId) {
   const { data, error } = await supabase
-    .from('admin_users')
+    .from('subscriptions')
     .select('user_id')
     .eq('user_id', userId)
     .maybeSingle();
 
-  if (error) {
-    console.error('Erreur vérification administrateur :', error.message);
-    isAdmin = false;
-    return false;
-  }
+  if (error) throw error;
 
-  isAdmin = !!data;
-  return isAdmin;
-}
+  if (!data) {
+    const start = new Date();
+    const end = new Date(start.getTime() + 48 * 60 * 60 * 1000);
 
-// OUTIL POUR CRÉER DES ÉLÉMENTS
-function createElement(tag, text, parent) {
-  const element = document.createElement(tag);
-  if (text !== undefined) element.textContent = text;
-  if (parent) parent.append(element);
-  return element;
-}
-
-// CONSTRUCTION DU TABLEAU ADMINISTRATEUR
-function createAdminPanel() {
-  let panel = $('admin-info');
-
-  if (!panel) {
-    panel = document.createElement('div');
-    panel.id = 'admin-info';
-    panel.style.cssText =
-      'margin:20px 0;padding:20px;border:1px solid #b89545;border-radius:12px;background:#111;color:#fff;';
-    $('member-email').insertAdjacentElement('afterend', panel);
-  }
-
-  panel.hidden = false;
-  panel.replaceChildren();
-
-  const heading = createElement('h2', 'ADMINISTRATION DDK BUSINESS');
-  heading.style.color = '#d6b45b';
-
-  createElement('p', 'Bienvenue dans ton espace administrateur.', panel);
-  createElement('p', 'Accès permanent aux formations.', panel);
-  createElement('p', `Compte officiel : ${ADMIN_EMAIL}`, panel);
-
-  panel.append(heading);
-
-  const divider = document.createElement('hr');
-  divider.style.borderColor = '#b89545';
-
-  const membersHeading = createElement('h2', 'GESTION DES MEMBRES');
-  membersHeading.style.color = '#d6b45b';
-
-  const count = createElement('p', 'Nombre de membres : chargement...');
-  count.id = 'admin-member-count';
-
-  const refresh = createElement('button', 'Actualiser la liste');
-  refresh.type = 'button';
-  refresh.style.margin = '10px 0';
-
-  const result = document.createElement('div');
-  result.id = 'admin-members-list';
-
-  refresh.addEventListener('click', () => {
-    void loadAdminMembers();
-  });
-
-  panel.append(
-    divider, membersHeading, count, refresh, result
-  );
-
-  const paymentDivider = document.createElement('hr');
-  paymentDivider.style.borderColor = '#b89545';
-  paymentDivider.style.marginTop = '25px';
-
-  const paymentHeading = createElement('h2', 'PAIEMENTS À VÉRIFIER');
-  paymentHeading.style.color = '#d6b45b';
-
-  const paymentCount = createElement('p', 'Chargement des paiements...');
-  paymentCount.id = 'admin-payment-count';
-
-  const paymentRefresh = createElement('button', 'Actualiser les paiements');
-  paymentRefresh.type = 'button';
-  paymentRefresh.style.margin = '10px 0';
-
-  const paymentResult = document.createElement('div');
-  paymentResult.id = 'admin-payments-list';
-
-  paymentRefresh.addEventListener('click', () => {
-    void loadAdminPayments();
-  });
-
-  panel.append(
-    paymentDivider,
-    paymentHeading,
-    paymentCount,
-    paymentRefresh,
-    paymentResult
-  );
-
-  return panel;
-}
-
-// CHARGEMENT DES MEMBRES
-async function loadAdminMembers() {
-  if (!isAdmin || !activeUserId) return;
-
-  const count = $('admin-member-count');
-  const result = $('admin-members-list');
-  if (!count || !result) return;
-
-  count.textContent = 'Chargement des membres...';
-  result.textContent = 'Récupération des informations...';
-
-  const { data: profiles, error: profileError } = await supabase
-    .from('profiles')
-    .select('id, full_name, email, created_at')
-    .order('created_at', { ascending: false });
-
-  if (profileError) {
-    count.textContent = 'Impossible de charger les membres.';
-    result.textContent = profileError.message;
-    return;
-  }
-
-  const members = (profiles || []).filter(
-    profile => profile.id !== activeUserId
-  );
-
-  const { data: subscriptions, error: subscriptionError } =
-    await supabase
+    const { error: insertError } = await supabase
       .from('subscriptions')
-      .select('user_id, plan, status, trial_ends_at');
+      .insert({
+        user_id: userId,
+        plan: 'starter',
+        status: 'trialing',
+        trial_started_at: start.toISOString(),
+        trial_ends_at: end.toISOString()
+      });
 
-  if (subscriptionError) {
-    count.textContent = `Nombre de membres : ${members.length}`;
-    result.textContent = subscriptionError.message;
-    return;
+    if (insertError) throw insertError;
   }
+}
 
-  const subscriptionMap = new Map(
-    (subscriptions || []).map(item => [item.user_id, item])
-  );
+if ($('signup')) {
+  $('signup').addEventListener('click', async () => {
+    const email = $('email').value.trim();
+    const password = $('password').value;
+    const fullName = $('full-name').value.trim();
 
-  count.textContent = `Nombre de membres : ${members.length}`;
-  result.replaceChildren();
-
-  if (!members.length) {
-    result.textContent = 'Aucun membre à afficher.';
-    return;
-  }
-
-  members.forEach((member, index) => {
-    const subscription = subscriptionMap.get(member.id);
-    const card = document.createElement('article');
-    card.style.cssText =
-      'margin:12px 0;padding:16px;border:1px solid #b89545;border-radius:10px;background:#191919;color:white;overflow-wrap:anywhere;';
-
-    const title = createElement(
-      'h3',
-      member.full_name || `Membre ${index + 1}`
-    );
-    const email = createElement(
-      'p',
-      member.email || 'E-mail non renseigné'
-    );
-    const planText = document.createElement('p');
-    const statusText = document.createElement('p');
-    const date = document.createElement('p');
-
-    const planNames = {
-      starter: 'STARTER',
-      business: 'BUSINESS',
-      vip: 'VIP'
-    };
-
-    const statusNames = {
-      trialing: 'Essai gratuit',
-      active: 'Abonnement actif',
-      expired: 'Essai terminé',
-      cancelled: 'Abonnement annulé'
-    };
-
-    function refreshDetails() {
-      if (!subscription) {
-        planText.textContent = 'Forfait : aucun abonnement';
-        statusText.textContent = 'Statut : non renseigné';
-        date.textContent = '';
-        return;
-      }
-
-      planText.textContent =
-        `Forfait : ${planNames[subscription.plan] || subscription.plan}`;
-      statusText.textContent =
-        `Statut : ${statusNames[subscription.status] || subscription.status}`;
-      date.textContent = subscription.trial_ends_at
-        ? `Fin de l'essai : ${new Date(subscription.trial_ends_at).toLocaleString('fr-FR')}`
-        : '';
+    if (!email || password.length < 6 || !fullName) {
+      setStatus('Entre ton nom, un e-mail valide et un mot de passe de 6 caractères minimum.');
+      return;
     }
 
-    refreshDetails();
+    $('signup').disabled = true;
+    setStatus('Création de ton compte...');
 
-    const separator = document.createElement('hr');
-    separator.style.borderColor = '#555';
+    try {
+      const { data, error } = await supabase.auth.signUp({
+        email,
+        password
+      });
 
-    const editTitle = createElement('h4', 'GESTION DE L’ABONNEMENT');
-    editTitle.style.color = '#d6b45b';
+      if (error) throw error;
 
-    const planLabel = createElement('label', 'Choisir une formule : ');
-    const planSelect = document.createElement('select');
-    planSelect.style.cssText =
-      'display:block;width:100%;padding:12px;margin:8px 0;background:#222;color:white;border:1px solid #b89545;border-radius:6px;';
-
-    [
-      ['starter', 'STARTER — 5 $ / mois'],
-      ['business', 'BUSINESS — 10 $ / mois'],
-      ['vip', 'VIP — 20 $ / mois']
-    ].forEach(([value, label]) => {
-      const option = document.createElement('option');
-      option.value = value;
-      option.textContent = label;
-      planSelect.append(option);
-    });
-
-    const statusLabel = createElement('label', 'Choisir le statut : ');
-    const statusSelect = document.createElement('select');
-    statusSelect.style.cssText = planSelect.style.cssText;
-
-    [
-      ['trialing', 'Essai gratuit'],
-      ['active', 'Abonnement actif'],
-      ['expired', 'Essai terminé'],
-      ['cancelled', 'Abonnement annulé']
-    ].forEach(([value, label]) => {
-      const option = document.createElement('option');
-      option.value = value;
-      option.textContent = label;
-      statusSelect.append(option);
-    });
-
-    if (subscription) {
-      planSelect.value = subscription.plan;
-      statusSelect.value = subscription.status;
+      if (data.user) {
+        if (data.session) {
+          await createProfile(data.user);
+          await createTrialIfMissing(data.user.id);
+          setStatus('Compte créé avec succès.');
+          await initializeUser(data.user);
+        } else {
+          setStatus('Compte créé. Consulte tes e-mails pour confirmer ton adresse avant de te connecter.');
+        }
+      }
+    } catch (error) {
+      setStatus(friendlyError(error));
+    } finally {
+      $('signup').disabled = false;
     }
-
-    const saveButton = createElement(
-      'button',
-      'Enregistrer les modifications'
-    );
-    saveButton.type = 'button';
-    saveButton.style.cssText =
-      'width:100%;padding:13px;margin-top:12px;background:#b89545;color:#111;border:0;border-radius:7px;font-weight:bold;';
-
-    const feedback = document.createElement('p');
-    feedback.setAttribute('role', 'status');
-
-    saveButton.addEventListener('click', async () => {
-      if (!subscription) {
-        feedback.textContent =
-          'Aucun abonnement existant à modifier.';
-        return;
-      }
-
-      saveButton.disabled = true;
-      feedback.textContent = 'Enregistrement en cours...';
-
-      const { data, error } = await supabase
-        .from('subscriptions')
-        .update({
-          plan: planSelect.value,
-          status: statusSelect.value
-        })
-        .eq('user_id', member.id)
-        .select('user_id, plan, status, trial_ends_at')
-        .maybeSingle();
-
-      saveButton.disabled = false;
-
-      if (error) {
-        feedback.textContent = 'Erreur : ' + error.message;
-        return;
-      }
-
-      if (!data) {
-        feedback.textContent =
-          'Aucune modification enregistrée. Vérifie les autorisations.';
-        return;
-      }
-
-      Object.assign(subscription, data);
-      refreshDetails();
-      feedback.textContent = 'Modifications enregistrées avec succès !';
-    });
-
-    planLabel.append(planSelect);
-    statusLabel.append(statusSelect);
-
-    card.append(
-      title, email, planText, statusText, date, separator,
-      editTitle, planLabel, statusLabel, saveButton, feedback
-    );
-
-    result.append(card);
   });
 }
 
-// CHARGEMENT DES PAIEMENTS POUR L'ADMINISTRATEUR
-async function loadAdminPayments() {
-  if (!isAdmin || !activeUserId) return;
+// ==========================================
+// CONNEXION
+// ==========================================
 
-  const count = $('admin-payment-count');
-  const result = $('admin-payments-list');
-  if (!count || !result) return;
+if ($('login')) {
+  $('login').addEventListener('click', async () => {
+    const email = $('email').value.trim();
+    const password = $('password').value;
 
-  count.textContent = 'Chargement des paiements...';
-  result.replaceChildren();
-
-  const { data: payments, error } = await supabase
-    .from('payment_requests')
-    .select(
-      'id,user_id,plan,amount,sender_phone,transaction_reference,status,created_at'
-    )
-    .eq('status', 'pending')
-    .order('created_at', { ascending: false });
-
-  if (error) {
-    count.textContent = 'Impossible de charger les paiements.';
-    createElement('p', error.message, result);
-    return;
-  }
-
-  count.textContent = `Paiements en attente : ${(payments || []).length}`;
-
-  if (!payments || !payments.length) {
-    result.textContent = 'Aucun paiement en attente de vérification.';
-    return;
-  }
-
-  const userIds = [...new Set(payments.map(item => item.user_id))];
-
-  const { data: profiles, error: profileError } = await supabase
-    .from('profiles')
-    .select('id,full_name,email')
-    .in('id', userIds);
-
-  if (profileError) {
-    result.textContent = 'Erreur lors du chargement des membres : ' +
-      profileError.message;
-    return;
-  }
-
-  const profileMap = new Map(
-    (profiles || []).map(profile => [profile.id, profile])
-  );
-
-  for (const payment of payments) {
-    const profile = profileMap.get(payment.user_id);
-    const card = document.createElement('article');
-
-    card.style.cssText =
-      'margin:12px 0;padding:16px;border:1px solid #b89545;border-radius:10px;background:#191919;color:white;overflow-wrap:anywhere;';
-
-    createElement(
-      'h3',
-      profile?.full_name || 'Membre DDK Business',
-      card
-    );
-    createElement('p', `E-mail : ${profile?.email || 'Non renseigné'}`, card);
-    createElement('p', `Formule : ${payment.plan.toUpperCase()}`, card);
-    createElement('p', `Montant déclaré : ${payment.amount} $`, card);
-    createElement('p', `Téléphone expéditeur : ${payment.sender_phone}`, card);
-    createElement(
-      'p',
-      `Référence de transaction : ${payment.transaction_reference}`,
-      card
-    );
-    createElement(
-      'p',
-      `Date de demande : ${new Date(payment.created_at).toLocaleString('fr-FR')}`,
-      card
-    );
-
-    const warning = createElement(
-      'p',
-      'Vérifie d’abord que l’argent est réellement arrivé sur ton compte Airtel Money.',
-      card
-    );
-    warning.style.color = '#e8c76b';
-
-    const feedback = document.createElement('p');
-    feedback.setAttribute('role', 'status');
-
-    const approve = createElement('button', 'APPROUVER LE PAIEMENT');
-    approve.type = 'button';
-    approve.style.cssText =
-      'width:100%;padding:12px;margin:6px 0;background:#b89545;color:#111;border:0;border-radius:7px;font-weight:bold;';
-
-    const reject = createElement('button', 'REFUSER LE PAIEMENT');
-    reject.type = 'button';
-    reject.style.cssText =
-      'width:100%;padding:12px;margin:6px 0;background:#333;color:white;border:1px solid #777;border-radius:7px;';
-
-    async function reviewPayment(decision) {
-      approve.disabled = true;
-      reject.disabled = true;
-      feedback.textContent = 'Traitement en cours...';
-
-      const { data, error } = await supabase.rpc(
-        'review_ddk_payment',
-        {
-          payment_id: payment.id,
-          decision
-        }
-      );
-
-      approve.disabled = false;
-      reject.disabled = false;
-
-      if (error) {
-        feedback.textContent = 'Erreur : ' + error.message;
-        return;
-      }
-
-      if (data !== decision) {
-        feedback.textContent = 'La réponse du serveur est inattendue.';
-        return;
-      }
-
-      feedback.textContent = decision === 'approved'
-        ? 'Paiement approuvé. Abonnement activé.'
-        : 'Paiement refusé.';
-
-      card.remove();
-      await loadAdminPayments();
-      await loadAdminMembers();
+    if (!email || !password) {
+      setStatus('Entre ton adresse e-mail et ton mot de passe.');
+      return;
     }
 
-    approve.addEventListener('click', () => {
-      void reviewPayment('approved');
-    });
+    $('login').disabled = true;
+    setStatus('Connexion en cours...');
 
-    reject.addEventListener('click', () => {
-      void reviewPayment('rejected');
-    });
+    try {
+      const { data, error } = await supabase.auth.signInWithPassword({
+        email,
+        password
+      });
 
-    card.append(approve, reject, feedback);
-    result.append(card);
+      if (error) throw error;
+
+      await initializeUser(data.user);
+      setStatus('Connexion réussie.');
+    } catch (error) {
+      setStatus(friendlyError(error));
+    } finally {
+      $('login').disabled = false;
+    }
+  });
+}
+
+// ==========================================
+// INITIALISATION DU MEMBRE
+// ==========================================
+
+async function initializeUser(user) {
+  activeUser = user;
+  activeUserId = user.id;
+
+  isAdmin = user.email?.toLowerCase() === ADMIN_EMAIL.toLowerCase();
+
+  showMemberPanel();
+
+  if ($('member-email')) {
+    $('member-email').textContent = 'Connecté : ' + user.email;
+  }
+
+  if ($('member-space-title')) {
+    $('member-space-title').textContent = isAdmin
+      ? 'ESPACE ADMINISTRATION'
+      : 'ESPACE MEMBRE';
+  }
+
+  try {
+    await createProfile(user);
+
+    if (!isAdmin) {
+      await createTrialIfMissing(user.id);
+    }
+
+    await loadSubscription(user.id);
+    await loadCourse();
+
+    if (isAdmin) {
+      await createAdminPanel();
+    } else {
+      await createPaymentPanel();
+    }
+  } catch (error) {
+    console.error(error);
+    setStatus('Connexion réussie, mais certaines informations n’ont pas pu être chargées : ' + error.message);
   }
 }
 
-// ESPACE ADMINISTRATEUR
-async function showAdminPanel() {
-  createAdminPanel();
-
-  const subscriptionPanel = $('subscription-info');
-  if (subscriptionPanel) {
-    subscriptionPanel.textContent =
-      'Accès administrateur permanent. Aucun abonnement requis.';
-    subscriptionPanel.hidden = false;
-  }
-
-  await loadAdminMembers();
-  await loadAdminPayments();
-}
-
+// ==========================================
 // ABONNEMENTS DES MEMBRES
+// ==========================================
+
 async function loadSubscription(userId) {
   let panel = $('subscription-info');
 
@@ -631,11 +278,19 @@ async function loadSubscription(userId) {
     panel.id = 'subscription-info';
     panel.style.cssText =
       'margin:20px 0;padding:18px;border:1px solid #b89545;border-radius:12px;';
+
     $('member-email').insertAdjacentElement('afterend', panel);
   }
 
   panel.hidden = false;
   panel.textContent = 'Chargement de ton abonnement...';
+
+  if (isAdmin) {
+    panel.replaceChildren();
+    createElement('h3', 'Accès administrateur permanent', panel);
+    createElement('p', 'Ton accès aux formations DDK Business est permanent.', panel);
+    return true;
+  }
 
   const { data, error } = await supabase
     .from('subscriptions')
@@ -644,9 +299,8 @@ async function loadSubscription(userId) {
     .maybeSingle();
 
   if (error) {
-    console.error('Erreur abonnement :', error.message);
     panel.textContent = 'Impossible de charger ton abonnement.';
-    return false;
+    throw error;
   }
 
   if (!data) {
@@ -666,28 +320,443 @@ async function loadSubscription(userId) {
 
   const remaining = endDate ? endDate.getTime() - Date.now() : 0;
 
+  panel.replaceChildren();
+
   if (data.status === 'trialing' && remaining > 0) {
     const hours = Math.floor(remaining / 3600000);
     const minutes = Math.floor((remaining % 3600000) / 60000);
 
-    panel.replaceChildren();
     createElement('h3', 'Ton essai gratuit est actif', panel);
     createElement('p', `Forfait : ${names[data.plan] || data.plan}`, panel);
     createElement('p', `Temps restant : ${hours} h ${minutes} min`, panel);
-    createElement(
-      'p',
-      `Fin de l'essai : ${endDate.toLocaleString('fr-FR')}`,
-      panel
-    );
-    createElement(
-      'p',
-      'Aucun paiement automatique ne sera effectué.',
-      panel
-    );
+    createElement('p', `Fin de l'essai : ${endDate.toLocaleString('fr-FR')}`, panel);
+    createElement('p', 'Aucun paiement automatique ne sera effectué.', panel);
+
     return true;
   }
 
   if (data.status === 'active') {
-    panel.replaceChildren();
     createElement('h3', 'Ton abonnement est actif', panel);
-    c
+    createElement('p', `Forfait : ${names[data.plan] || data.plan}`, panel);
+    createElement('p', 'Tu peux accéder aux contenus correspondant à ton forfait.', panel);
+    return true;
+  }
+
+  createElement('h3', 'Ton essai gratuit est terminé', panel);
+  createElement('p', 'Choisis un abonnement et effectue ton paiement pour demander la réactivation de ton accès.', panel);
+
+  return false;
+}
+
+// ==========================================
+// FORMATION ET PROGRESSION
+// ==========================================
+
+function progressKey() {
+  return 'ddk-course-progress-' + activeUserId;
+}
+
+function renderCourse() {
+  const list = $('course-list');
+  if (!list) return;
+
+  list.replaceChildren();
+
+  const saved = JSON.parse(localStorage.getItem(progressKey()) || '[]');
+
+  LESSONS.forEach((lesson, index) => {
+    const article = createElement('article', null, list);
+    article.style.cssText = 'margin:15px 0;padding:15px;border:1px solid #b89545;border-radius:10px;';
+
+    createElement('h3', lesson.title, article);
+    createElement('p', lesson.content, article);
+
+    const label = createElement('label', null, article);
+    const checkbox = createElement('input', null, label);
+
+    checkbox.type = 'checkbox';
+    checkbox.checked = saved.includes(index);
+    checkbox.style.marginRight = '8px';
+
+    label.appendChild(document.createTextNode('Leçon terminée'));
+
+    checkbox.addEventListener('change', () => {
+      const current = JSON.parse(localStorage.getItem(progressKey()) || '[]');
+
+      const updated = checkbox.checked
+        ? [...new Set([...current, index])]
+        : current.filter(item => item !== index);
+
+      localStorage.setItem(progressKey(), JSON.stringify(updated));
+      updateProgress(updated);
+    });
+  });
+
+  updateProgress(saved);
+}
+
+function updateProgress(saved) {
+  const percentage = Math.round((saved.length / LESSONS.length) * 100);
+
+  if ($('progress-text')) {
+    $('progress-text').textContent = percentage + '%';
+  }
+
+  if ($('course-progress')) {
+    $('course-progress').value = percentage;
+  }
+}
+
+async function loadCourse() {
+  renderCourse();
+}
+
+// ==========================================
+// PAIEMENT AIRTEL MONEY
+// ==========================================
+
+async function createPaymentPanel() {
+  let panel = $('payment-panel');
+
+  if (!panel) {
+    panel = document.createElement('section');
+    panel.id = 'payment-panel';
+    panel.style.cssText =
+      'margin:25px 0;padding:18px;border:1px solid #b89545;border-radius:12px;';
+
+    $('logout').insertAdjacentElement('beforebegin', panel);
+  }
+
+  panel.replaceChildren();
+
+  createElement('h2', 'Paiement Airtel Money', panel);
+  createElement('p', 'Choisis ton forfait et effectue le paiement vers le numéro officiel DDK Business.', panel);
+
+  const number = createElement('p', 'Numéro de réception : ' + AIRTEL_RECEIVING_NUMBER, panel);
+  number.style.fontWeight = 'bold';
+
+  createElement('p', 'Après le paiement, remplis les informations ci-dessous. Ton paiement sera vérifié par l’administration.', panel);
+
+  const planLabel = createElement('label', 'Choisir un abonnement', panel);
+  const planSelect = createElement('select', null, planLabel);
+  planSelect.id = 'payment-plan';
+
+  Object.entries(PLANS).forEach(([key, plan]) => {
+    const option = createElement('option', `${plan.name} — $${plan.amount}/mois`);
+    option.value = key;
+    planSelect.appendChild(option);
+  });
+
+  const phoneLabel = createElement('label', 'Numéro ayant envoyé le paiement', panel);
+  const phoneInput = createElement('input', null, phoneLabel);
+  phoneInput.type = 'tel';
+  phoneInput.id = 'payment-phone';
+  phoneInput.placeholder = 'Exemple : 099...';
+
+  const referenceLabel = createElement('label', 'Référence de transaction Airtel Money', panel);
+  const referenceInput = createElement('input', null, referenceLabel);
+  referenceInput.id = 'payment-reference';
+  referenceInput.placeholder = 'Référence du paiement';
+
+  const submit = createElement('button', 'Envoyer ma demande de validation', panel);
+  submit.type = 'button';
+
+  const result = createElement('p', '', panel);
+  result.id = 'payment-status';
+
+  submit.addEventListener('click', async () => {
+    const plan = planSelect.value;
+    const phone = phoneInput.value.trim();
+    const reference = referenceInput.value.trim();
+
+    if (!phone || !reference) {
+      result.textContent = 'Remplis ton numéro et la référence de transaction.';
+      return;
+    }
+
+    submit.disabled = true;
+    result.textContent = 'Envoi de la demande...';
+
+    try {
+      const { error } = await supabase
+        .from('payment_requests')
+        .insert({
+          user_id: activeUserId,
+          plan,
+          amount: PLANS[plan].amount,
+          sender_phone: phone,
+          transaction_reference: reference
+        });
+
+      if (error) throw error;
+
+      result.textContent = 'Demande envoyée. Attends la vérification de l’administration.';
+      phoneInput.value = '';
+      referenceInput.value = '';
+
+      await loadPaymentHistory();
+    } catch (error) {
+      result.textContent = friendlyError(error);
+    } finally {
+      submit.disabled = false;
+    }
+  });
+
+  const history = createElement('div', null, panel);
+  history.id = 'payment-history';
+
+  await loadPaymentHistory();
+}
+
+async function loadPaymentHistory() {
+  const history = $('payment-history');
+  if (!history) return;
+
+  history.replaceChildren();
+  createElement('h3', 'Historique de tes demandes', history);
+
+  const { data, error } = await supabase
+    .from('payment_requests')
+    .select('plan, amount, status, created_at')
+    .eq('user_id', activeUserId)
+    .order('created_at', { ascending: false });
+
+  if (error) {
+    createElement('p', 'Impossible de charger les demandes.', history);
+    return;
+  }
+
+  if (!data || data.length === 0) {
+    createElement('p', 'Aucune demande de paiement pour le moment.', history);
+    return;
+  }
+
+  data.forEach(payment => {
+    createElement(
+      'p',
+      `${payment.plan.toUpperCase()} — $${payment.amount} — ${payment.status.toUpperCase()} — ${new Date(payment.created_at).toLocaleDateString('fr-FR')}`,
+      history
+    );
+  });
+}
+
+// ==========================================
+// ADMINISTRATION
+// ==========================================
+
+async function createAdminPanel() {
+  let panel = $('admin-panel');
+
+  if (!panel) {
+    panel = document.createElement('section');
+    panel.id = 'admin-panel';
+    panel.style.cssText =
+      'margin:25px 0;padding:18px;border:1px solid #b89545;border-radius:12px;';
+
+    $('logout').insertAdjacentElement('beforebegin', panel);
+  }
+
+  panel.replaceChildren();
+
+  createElement('h2', 'ADMINISTRATION DDK BUSINESS', panel);
+  createElement('p', 'Espace réservé à l’administration.', panel);
+
+  const membersArea = createElement('div', null, panel);
+  createElement('h3', 'Membres inscrits', membersArea);
+
+  const refresh = createElement('button', 'Actualiser les membres', membersArea);
+  refresh.addEventListener('click', () => loadAdminMembers(membersArea));
+
+  await loadAdminMembers(membersArea);
+
+  const paymentsArea = createElement('div', null, panel);
+  createElement('h3', 'Demandes de paiement', paymentsArea);
+
+  await loadAdminPayments(paymentsArea);
+}
+
+async function loadAdminMembers(area) {
+  area.replaceChildren();
+
+  createElement('h3', 'Membres inscrits', area);
+
+  const { data, error } = await supabase
+    .from('profiles')
+    .select('id, full_name, email');
+
+  if (error) {
+    createElement('p', 'Erreur de chargement : ' + error.message, area);
+    return;
+  }
+
+  if (!data || data.length === 0) {
+    createElement('p', 'Aucun membre trouvé.', area);
+    return;
+  }
+
+  for (const member of data) {
+    const item = createElement('article', null, area);
+    item.style.cssText = 'padding:12px;margin:10px 0;border:1px solid #777;border-radius:8px;';
+
+    createElement('strong', member.full_name || 'Membre', item);
+    createElement('p', member.email || '', item);
+
+    const { data: subscription } = await supabase
+      .from('subscriptions')
+      .select('plan, status')
+      .eq('user_id', member.id)
+      .maybeSingle();
+
+    if (subscription) {
+      createElement('p', `Forfait : ${subscription.plan} — Statut : ${subscription.status}`, item);
+    }
+  }
+}
+
+async function loadAdminPayments(area) {
+  area.replaceChildren();
+  createElement('h3', 'Demandes de paiement en attente', area);
+
+  const { data, error } = await supabase
+    .from('payment_requests')
+    .select('*')
+    .eq('status', 'pending')
+    .order('created_at', { ascending: true });
+
+  if (error) {
+    createElement('p', 'Erreur : ' + error.message, area);
+    return;
+  }
+
+  if (!data || data.length === 0) {
+    createElement('p', 'Aucune demande en attente.', area);
+    return;
+  }
+
+  data.forEach(payment => {
+    const item = createElement('article', null, area);
+    item.style.cssText = 'padding:12px;margin:12px 0;border:1px solid #b89545;border-radius:8px;';
+
+    createElement('p', `Membre : ${payment.user_id}`, item);
+    createElement('p', `Forfait : ${payment.plan.toUpperCase()}`, item);
+    createElement('p', `Montant : $${payment.amount}`, item);
+    createElement('p', `Téléphone : ${payment.sender_phone}`, item);
+    createElement('p', `Référence : ${payment.transaction_reference}`, item);
+
+    const approve = createElement('button', 'Valider le paiement', item);
+    const reject = createElement('button', 'Refuser le paiement', item);
+    reject.className = 'outline';
+
+    approve.addEventListener('click', () => reviewPayment(payment.id, 'approved', area));
+    reject.addEventListener('click', () => reviewPayment(payment.id, 'rejected', area));
+  });
+}
+
+async function reviewPayment(paymentId, decision, area) {
+  const confirmation = decision === 'approved'
+    ? 'As-tu vérifié que l’argent est réellement arrivé sur le compte DDK ?'
+    : 'Confirmer le refus de cette demande ?';
+
+  if (!confirm(confirmation)) return;
+
+  const { error } = await supabase.rpc('review_ddk_payment', {
+    payment_id: paymentId,
+    decision
+  });
+
+  if (error) {
+    alert('Erreur : ' + error.message);
+    return;
+  }
+
+  alert(decision === 'approved' ? 'Paiement validé.' : 'Paiement refusé.');
+
+  await loadAdminPayments(area);
+}
+
+// ==========================================
+// MOT DE PASSE OUBLIÉ
+// ==========================================
+
+const forgotButton = document.createElement('button');
+forgotButton.type = 'button';
+forgotButton.className = 'outline';
+forgotButton.textContent = 'Mot de passe oublié ?';
+
+if ($('login')) {
+  $('login').insertAdjacentElement('afterend', forgotButton);
+}
+
+forgotButton.addEventListener('click', async () => {
+  const email = $('email').value.trim();
+
+  if (!email) {
+    setStatus('Entre ton adresse e-mail avant de continuer.');
+    return;
+  }
+
+  setStatus('Envoi du lien de récupération...');
+
+  const { error } = await supabase.auth.resetPasswordForEmail(email, {
+    redirectTo: 'https://dankiny24-boop.github.io/animated-train/'
+  });
+
+  if (error) {
+    setStatus(friendlyError(error));
+  } else {
+    setStatus('Consulte ta boîte e-mail pour réinitialiser ton mot de passe.');
+  }
+});
+
+// ==========================================
+// DÉCONNEXION
+// ==========================================
+
+if ($('logout')) {
+  $('logout').addEventListener('click', async () => {
+    const { error } = await supabase.auth.signOut();
+
+    if (error) {
+      setStatus(friendlyError(error));
+      return;
+    }
+
+    activeUser = null;
+    activeUserId = null;
+    isAdmin = false;showAuthPanel();
+    setStatus('Tu es déconnecté.');
+  });
+}
+
+// ==========================================
+// DÉMARRAGE
+// ==========================================
+
+if ($('year')) {
+  $('year').textContent = new Date().getFullYear();
+}
+
+async function startApp() {
+  try {
+    const { data, error } = await supabase.auth.getSession();
+
+    if (error) throw error;
+
+    if (data.session?.user) {
+      await initializeUser(data.session.user);
+    }
+  } catch (error) {
+    setStatus(friendlyError(error));
+  }
+}
+
+supabase.auth.onAuthStateChange((event, session) => {
+  if (event === 'SIGNED_OUT') {
+    activeUser = null;
+    activeUserId = null;
+    isAdmin = false;
+    showAuthPanel();
+  }
+});
+
+startApp();
