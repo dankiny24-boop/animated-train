@@ -22,6 +22,22 @@ const $ = id => document.getElementById(id);
 const setStatus = message => {
   const element = $('status');
   if (element) element.textContent = message;
+
+  const panel = $('member-panel');
+
+  if (panel && !panel.hidden) {
+    let notice = $('member-debug-status');
+
+    if (!notice) {
+      notice = document.createElement('p');
+      notice.id = 'member-debug-status';
+      notice.style.cssText =
+        'padding:12px;border:1px solid #b89545;border-radius:8px;';
+      panel.prepend(notice);
+    }
+
+    notice.textContent = message;
+  }
 };
 
 let activeUser = null;
